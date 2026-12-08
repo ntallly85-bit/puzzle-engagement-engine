@@ -1,0 +1,62 @@
+"""Engagement, retention and virality engine for short-form puzzle videos."""
+
+from .config import EngagementConfig
+from .engine import EngagementEngine, build_local_engine
+from .errors import (
+    EngagementEngineError,
+    InvalidPerformanceRecordError,
+    StrategyIdentityViolationError,
+    UnknownShareVariantError,
+    UnverifiedPuzzleError,
+)
+from .gates import EngagementQualityGate
+from .learning import PerformanceLearning
+from .memory import InMemoryChannelMemory, LocalChannelMemory, NullChannelMemory
+from .models import (
+    CommentKind,
+    CommentPrompt,
+    DebateTrigger,
+    EngagementPlan,
+    ExtraPuzzle,
+    Hook,
+    PerformanceRecord,
+    PlannerOptions,
+    PuzzleBrief,
+    QualityGateReport,
+    StrategySuggestion,
+    StrategyVersion,
+)
+from .planner import EngagementPlanner
+from .repair import repair_plan
+
+__version__ = "0.1.0"
+
+__all__ = [
+    "CommentKind",
+    "CommentPrompt",
+    "DebateTrigger",
+    "EngagementConfig",
+    "EngagementEngine",
+    "EngagementEngineError",
+    "EngagementPlan",
+    "EngagementPlanner",
+    "EngagementQualityGate",
+    "ExtraPuzzle",
+    "Hook",
+    "InMemoryChannelMemory",
+    "InvalidPerformanceRecordError",
+    "LocalChannelMemory",
+    "NullChannelMemory",
+    "PerformanceLearning",
+    "PerformanceRecord",
+    "PlannerOptions",
+    "PuzzleBrief",
+    "QualityGateReport",
+    "StrategyIdentityViolationError",
+    "StrategySuggestion",
+    "StrategyVersion",
+    "UnknownShareVariantError",
+    "UnverifiedPuzzleError",
+    "build_local_engine",
+    "repair_plan",
+]

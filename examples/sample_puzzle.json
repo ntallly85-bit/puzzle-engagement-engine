@@ -1,0 +1,54 @@
+{
+  "puzzle_id": "odd-001",
+  "channel_id": "demo-channel",
+  "question": "أي رقم لا ينتمي إلى المجموعة: ٢، ٤، ٦، ٩، ١٠؟",
+  "answer": "٩",
+  "accepted_answers": [
+    "٩",
+    "9"
+  ],
+  "difficulty": 3,
+  "puzzle_type": "odd_one_out",
+  "options": [
+    "٢",
+    "٤",
+    "٩",
+    "١٠"
+  ],
+  "explanation": "كل الأرقام زوجية ما عدا ٩ فهو الرقم الفردي الوحيد.",
+  "visual_clues": [
+    "هل كل الأرقام زوجية؟",
+    "ابحث عن الرقم الفردي"
+  ],
+  "solution_verified": true,
+  "has_multiple_valid_answers": false,
+  "ambiguities": [],
+  "suggested_hook": null,
+  "voiceover_text": "أي رقم لا ينتمي؟ كل الأرقام زوجية ما عدا واحداً.",
+  "extra_puzzle": {
+    "text": "قبل أن تغادر… أي رقم مختلف: ٣، ٥، ٧، ١٠؟",
+    "options": [
+      "٣",
+      "٥",
+      "٧",
+      "١٠"
+    ],
+    "answer": "١٠",
+    "accepted_answers": [
+      "١٠",
+      "10"
+    ],
+    "verified": true
+  },
+  "debate": {
+    "description": "الرقم ٩ يبدو زوجياً عند قراءته بسرعة لكنه فردي.",
+    "fair": true,
+    "solvable": true,
+    "answer_verified": true,
+    "multiple_valid_answers": false,
+    "accepted_answers": [],
+    "misleading": false,
+    "intentional_wrong_solution": false,
+    "ambiguity_reason": null
+  }
+}

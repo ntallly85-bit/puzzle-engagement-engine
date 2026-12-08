@@ -1,0 +1,73 @@
+# AGENTS.md
+
+Repository memory for agents working on this codebase.
+
+## What this repo is
+
+Standalone Python engine that plans, gates, repairs and learns engagement for short-form Arabic puzzle videos. It is an independent repository; it integrates with Puzzle Studio engines through protocols, not by importing them.
+
+## Commands
+
+```bash
+uv sync --dev
+uv run pytest
+uv run pytest --cov=engagement_engine --cov-report=term-missing
+uv run engagement demo --data-dir data --out-dir out
+uvx ruff check src tests
+uvx ruff format src tests
+```
+
+## Layout
+
+- `src/engagement_engine/config.py` — every threshold; add new limits here.
+- `models.py` — Pydantic models with `extra="forbid"` and `validate_assignment=True`.
+- `text.py` — Arabic normalization, wrapping, WCAG contrast.
+- `copy_library.py` — Arabic hook/share/comment variants and rotation.
+- `planner.py` — builds `EngagementPlan`.
+- `gates.py` — 11 checks; each returns `GateCheck`.
+- `repair.py` — mechanical repairs only; never invents content.
+- `learning.py` — performance reports, suggestions, strategy versions.
+- `engine.py` — orchestration; `build_local_engine` assembles reference adapters.
+- `integrations/protocols.py` — contracts for Puzzle Studio engines.
+- `integrations/defaults.py` — local reference adapters.
+- `tests/` — real code paths; no mocks.
+
+## Invariants
+
+1. A video is approved only if `QualityGateReport.passed` is true and `RenderResult.rendered` is true.
+2. Hook challenge must be visible by `hook_window_ms` (2000ms).
+3. Silent viewing must be fully understandable without audio.
+4. `solution_verified` must be true before planning; `accepted_answers` must contain the shown answer.
+5. Unfair debate triggers are dropped, never included.
+6. Missing analytics values are excluded, never imputed.
+7. Strategy suggestions must not affect channel identity.
+8. Repair must not hide a blocking failure. If it cannot fix it, return `blocked`.
+9. Pydantic models validate on assignment; shifting scenes must construct valid `Scene` objects rather than assigning `start_s` before `end_s`.
+
+## Arabic content notes
+
+- `normalize_for_match` strips diacritics, tatweel, punctuation, and folds alef/ya/ta-marbuta for comparisons.
+- `wrap_text` counts characters without spaces; the legibility gate uses `longest_line_chars`.
+- Hook/share/comment copy lives in `copy_library.py`. Add variants there and keep them short.
+- Safe zones: top 14%, bottom 25%, sides 6% (Shorts UI protection).
+
+## Adding a gate
+
+1. Add a `_check` method in `gates.py` returning `self._check(check_id, issues, warnings, plan)`.
+2. Add the id to `ALL_CHECK_IDS` in `config.py`.
+3. Decide whether it belongs in `DEFAULT_BLOCKING_CHECKS`.
+4. Add title/remediation in `_TITLES` / `_REMEDIATION`.
+5. Add a repair path only if it is mechanical and cannot invent content.
+6. Add tests for pass, fail, warn, and blocking behavior.
+
+## Adding a performance dimension
+
+1. Extend `_dimension(...)` calls in `PerformanceLearning.report`.
+2. Keep `sufficient` tied to `config.learning_min_sample`.
+3. Do not change suggestion logic to use insufficient samples.
+
+## Notes on adapters
+
+- `ManifestVideoEngine` writes a render manifest JSON, not an MP4. Do not describe it as a real video renderer.
+- `StaticPuzzleCatalog` verifies by the `solution_verified` flag; production adapters should call the real puzzle verifier.
+- `JsonAnalyticsEngine` reads `data/performance/records.jsonl`.

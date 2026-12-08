@@ -1,0 +1,13 @@
+{
+  "hook_window_ms": 2000,
+  "hook_max_words": 9,
+  "thinking_min_s": 3.0,
+  "thinking_max_s": 5.0,
+  "min_contrast_ratio": 4.5,
+  "max_chars_per_line": 28,
+  "max_static_scene_s": 2.5,
+  "max_gap_s": 0.35,
+  "min_visual_changes_per_10s": 4.0,
+  "learning_min_sample": 3,
+  "max_repair_attempts": 2
+}

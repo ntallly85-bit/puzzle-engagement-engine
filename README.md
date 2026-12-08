@@ -1,0 +1,238 @@
+# محرك التفاعل والاحتفاظ والانتشار
+
+**Puzzle Engagement Engine** — مستودع مستقل يبني خطة تفاعل كاملة لفيديوهات الألغاز القصيرة، ويفحصها قبل التصدير، ثم يتعلم من بيانات الأداء الحقيقية.
+
+> هذا المحرك لا يضمن الانتشار أو المشاهدات. هو يطبّق أفضل ممارسات تصميم المحتوى القابل للتفاعل، ويقيس النتائج الفعلية لتحسين الإنتاج اللاحق.
+
+---
+
+## ما يفعله المحرك
+
+يحوّل لغزاً موثّقاً إلى خطة إنتاج قابلة للتنفيذ تشمل:
+
+- خطافاً بصرياً وصوتياً يظهر التحدي خلال أول ثانيتين.
+- نسخة مفهومة بالكامل دون صوت: سؤال، خيارات، مؤقت، إجابة، شرح، وترجمة عند الحاجة.
+- وقت تفكير بين 3 و5 ثوانٍ مع عداد بصري متحرك.
+- كشفاً واضحاً للحل وشرحاً مختصراً.
+- دعوة محددة للتعليق، ودعوة طبيعية للمشاركة بصياغة متجددة.
+- لغزاً إضافياً مفتوحاً في النهاية دون كشف حله (Smart Loop).
+- تفصيلة خادعة عادلة عند توفرها، مع رفض أي تفصيلة مضللة.
+- إيقاعاً بصرياً متصلاً بلا فترات انتظار ميتة.
+
+ثم يمرر الخطة عبر **11 فحصاً**، ويحاول إصلاح المشكلات الميكانيكية، ولا يسلّم الفيديو لمحرك الفيديو إلا بعد الاجتياز.
+
+---
+
+## التثبيت
+
+يتطلب Python 3.11 أو أحدث و`uv`.
+
+```bash
+uv sync --dev
+```
+
+## تجربة كاملة في أمر واحد
+
+```bash
+uv run engagement demo --data-dir data --out-dir out
+```
+
+سينتج:
+
+- `out/plan.json` — خطة التفاعل الكاملة.
+- `out/gate.json` — تقرير بوابات الجودة.
+- `out/production.json` — نتيجة الإنتاج.
+- `out/<plan_id>.render.json` — بيان التسليم (render manifest) الذي يقرأه محرك الفيديو الفعلي.
+
+مثال مختصر من الناتج:
+
+```text
+status: approved
+gate: PASS  score=1.000
+  [PASS] hook_attention: ناجح
+  [PASS] silent_viewing: ناجح
+  [PASS] text_legibility_safe_zone: ناجح
+  ...
+```
+
+> `ManifestVideoEngine` في هذا المستودع يكتب بيان الخطة، وليس ملف MP4. محرك الفيديو الإنتاجي في Puzzle Studio هو الذي يستهلك هذا البيان وينتج الفيديو.
+
+---
+
+## خط الإنتاج
+
+```text
+Puzzle Brief موثّق
+        │
+        ▼
+Engagement Planner ──► خطة تفاعل كاملة
+        │
+        ▼
+Channel Consistency Engine ──► فحص الهوية
+        │
+        ▼
+Engagement Quality Gate ──► 11 فحصاً
+        │            │
+        │            ├── فشل قابل للإصلاح ──► Auto Repair ──► إعادة الفحص
+        │            └── فشل غير قابل للإصلاح ──► BLOCKED
+        ▼
+Video Engine ──► Render
+        │
+        ▼
+Metadata Engine ──► عنوان ووصف وهاشتاغات
+        │
+        ▼
+Channel Memory ──► تسجيل الخطة وتدوير الصياغات
+```
+
+التفاصيل في [docs/architecture.md](docs/architecture.md).
+
+---
+
+## بوابات الجودة
+
+| # | الفحص | المعرّف | يحجب؟ |
+|---|---|---|---|
+| 1 | الخطاف خلال أول ثانيتين | `hook_attention` | نعم |
+| 2 | الفهم دون صوت | `silent_viewing` | نعم |
+| 3 | وضوح النص والمنطقة الآمنة | `text_legibility_safe_zone` | نعم |
+| 4 | وقت التفكير | `thinking_time` | نعم |
+| 5 | إيقاع الفيديو | `pacing` | نعم |
+| 6 | صحة الحل ووضوحه | `solution_correctness` | نعم |
+| 7 | فرصة التعليق | `comment_opportunity` | نعم |
+| 8 | دعوة المشاركة | `share_invitation` | نعم |
+| 9 | الحلقة الذكية | `smart_loop` | عند وجود لغز إضافي |
+| 10 | عدالة التفصيلة الخادعة | `debate_fairness` | عند وجود تفصيلة |
+| 11 | اتساق هوية القناة | `channel_consistency` | نعم |
+
+كل فحص يعيد `pass` أو `warn` أو `fail` مع سبب واضح وخطوة إصلاح مقترحة. التفاصيل والحدود في [docs/quality-gates.md](docs/quality-gates.md).
+
+---
+
+## التكامل مع محركات Puzzle Studio
+
+المحرك لا يعمل بمعزل. يعرّف عقوداً واضحة في `engagement_engine.integrations.protocols`:
+
+| المحرك | العقد | الدور |
+|---|---|---|
+| Hook Intelligence Engine | `propose_hooks` | اقتراح خطافات قصيرة |
+| Story Engine | `beats` | إضافة إيقاعات سردية إلى الخطة |
+| Puzzle Intelligence Engine | `get_puzzle` / `verify_solution` | جلب اللغز والتحقق من الحل |
+| Video Engine | `render` | استهلاك الخطة وإنتاج الفيديو |
+| Emoji & Motion Graphics Engine | `motion_cues` | إضافة إشارات حركة |
+| Channel Consistency Engine | `check` | فحص الهوية والنبرة |
+| Metadata Engine | `build` | العنوان والوصف والهاشتاغات |
+| Quality Assurance | `audit` | تدقيق إضافي اختياري |
+| Channel Memory | `record_plan` / `recent_*` | تدوير الصياغات وحفظ التاريخ |
+| Analytics Engine | `fetch_records` | جلب بيانات الأداء الحقيقية |
+
+مثال ربط:
+
+```python
+from engagement_engine import EngagementEngine, PlannerOptions
+
+engine = EngagementEngine(
+    puzzle_engine=my_puzzle_engine,
+    video_engine=my_video_engine,
+    hook_engine=my_hook_engine,
+    consistency_engine=my_consistency_engine,
+    metadata_engine=my_metadata_engine,
+    memory=my_channel_memory,
+    learning=my_learning,
+    analytics=my_analytics,
+)
+
+result = engine.produce("puzzle-123", PlannerOptions(include_extra_puzzle=True))
+if result.status.value == "approved":
+    print(result.render.output_path)
+else:
+    print(result.gate.blocking_failures)
+```
+
+التفاصيل في [docs/integration.md](docs/integration.md).
+
+---
+
+## التعلم من الأداء
+
+يسجل المحرك بيانات حقيقية فقط. لا يختلق أرقاماً ولا يستنتج نجاحاً من بيانات غائبة.
+
+```bash
+uv run engagement learn add --record examples/sample_performance.json --data-dir data
+uv run engagement learn report --channel demo-channel --data-dir data
+uv run engagement learn suggest --channel demo-channel --data-dir data
+uv run engagement learn commit --channel demo-channel \
+  --suggestion-ids "hook_style_odd_hint_retention_rate" \
+  --note "اعتماد الخطاف الفائز" --data-dir data
+```
+
+القواعد:
+
+- القيم الناقصة تُستبعد من العينة ولا تُعوَّض.
+- الاقتراح لا يظهر إلا إذا تجاوزت العينة الحد الأدنى.
+- الاقتراح يذكر العينة والفرق والمقارنة.
+- هوية القناة مقفلة، وأي اقتراح يمسها يُرفض.
+- كل تغيير استراتيجي يُحفظ كإصدار جديد، ولا يُستبدل التاريخ.
+
+التفاصيل في [docs/performance-learning.md](docs/performance-learning.md).
+
+---
+
+## واجهة الأوامر
+
+```text
+engagement plan   --brief BRIEF.json --out PLAN.json [--data-dir DIR]
+engagement check  --plan PLAN.json [--out REPORT.json]
+engagement repair --plan PLAN.json --out REPAIRED.json [--report-out REPORT.json]
+engagement demo   [--data-dir DIR] [--out-dir DIR]
+engagement learn  add|report|suggest|commit|sync ...
+```
+
+استخدم `--config CONFIG.json` قبل الأمر لتغيير الحدود الافتراضية.
+
+---
+
+## بنية المستودع
+
+```text
+src/engagement_engine/
+  config.py            حدود كل بوابة
+  models.py            نماذج المجال والتحقق
+  text.py              أدوات النص العربي والتباين
+  copy_library.py      صياغات الخطاف والمشاركة والتعليق
+  planner.py           Engagement Planner
+  gates.py             بوابات الجودة الـ11
+  repair.py            الإصلاح الميكانيكي وإعادة الفحص
+  learning.py          التعلم من الأداء وإصدارات الاستراتيجية
+  memory.py            ذاكرة القناة
+  storage.py           تخزين JSON ذري
+  engine.py            التنسيق الكامل
+  cli.py               واجهة الأوامر
+  integrations/        عقود ومراجع محركات Puzzle Studio
+tests/                 116 اختباراً
+docs/                  المعمارية والبوابات والتكامل والتعلم
+examples/              لغز وبيانات أداء تجريبية
+```
+
+---
+
+## الاختبارات
+
+```bash
+uv run pytest
+uv run pytest --cov=engagement_engine --cov-report=term-missing
+```
+
+الاختبارات تغطي النص العربي، البوابات الإحدى عشرة، المخطط، الإصلاح، الذاكرة، التعلم، التكامل، وواجهة الأوامر.
+
+---
+
+## مبادئ غير قابلة للتفاوض
+
+1. لا يُعتمد فيديو إذا لم يظهر التحدي بوضوح خلال أول ثانيتين.
+2. لا يُعتمد فيديو غير مفهوم دون صوت.
+3. لا يُعرض حل غير موثّق.
+4. لا تُستخدم تفصيلة خادعة غير عادلة.
+5. لا تُختلق أرقام أداء.
+6. لا تتغير هوية القناة تلقائياً.
+7. الإصلاح لا يخفي فشلاً؛ إذا تعذّر الإصلاح يبقى الفيديو محجوباً.
