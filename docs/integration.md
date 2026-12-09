@@ -72,6 +72,25 @@ def render(self, plan: EngagementPlan) -> RenderResult: ...
 
 لا يُستدعى إلا بعد `gate.passed == true`. إذا أعاد `rendered=False` تصبح النتيجة `blocked` ولا تُسجل الخطة في الذاكرة.
 
+التنفيذ المرجعي `FfmpegVideoEngine` ينتج MP4 حقيقياً:
+
+```python
+from engagement_engine.integrations.ffmpeg import FfmpegVideoEngine
+
+video_engine = FfmpegVideoEngine(
+    "out/renders",
+    width=1080,
+    height=1920,
+    fps=30,
+    include_audio=True,
+)
+```
+
+- `include_audio=True` يضيف Whoosh/نقرات/نغمة كشف بصيغة AAC.
+- `include_audio=False` ينتج فيديو صامتاً.
+- لا يحتاج ffmpeg على النظام؛ `imageio-ffmpeg` يوفر Binary ثابتاً.
+- يمكن استبداله بأي محرك يلتزم بعقد `render(plan) -> RenderResult`.
+
 ### Channel Consistency Engine
 
 ```python
@@ -155,6 +174,14 @@ engine = EngagementEngine(
     learning=PerformanceLearning("data"),
     analytics=JsonAnalyticsEngine("data"),
 )
+```
+
+لإنتاج MP4 بدلاً من بيان JSON، استبدل `ManifestVideoEngine` بـ:
+
+```python
+from engagement_engine.integrations.ffmpeg import FfmpegVideoEngine
+
+video_engine = FfmpegVideoEngine("out/renders")
 ```
 
 ## التكامل الإلزامي — أين يظهر في الكود

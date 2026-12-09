@@ -210,14 +210,25 @@ def build_local_engine(
     output_dir: str | Path | None = None,
     identity: ChannelIdentity | None = None,
     config: EngagementConfig | None = None,
+    render_video: bool = False,
 ) -> EngagementEngine:
-    """Assemble a fully local engine using the reference adapters."""
+    """Assemble a fully local engine using the reference adapters.
+
+    ``render_video=True`` uses the optional FFmpeg renderer to produce a real
+    MP4. The default stays on the dependency-free manifest adapter.
+    """
     cfg = config or EngagementConfig()
     data_path = Path(data_dir)
     output_path = Path(output_dir) if output_dir is not None else data_path / "renders"
+    if render_video:
+        from .integrations.ffmpeg import FfmpegVideoEngine
+
+        video_engine: VideoEngine = FfmpegVideoEngine(output_path)
+    else:
+        video_engine = ManifestVideoEngine(output_path)
     return EngagementEngine(
         puzzle_engine=StaticPuzzleCatalog(puzzles),
-        video_engine=ManifestVideoEngine(output_path),
+        video_engine=video_engine,
         config=cfg,
         hook_engine=TemplateHookIntelligence(),
         consistency_engine=BasicConsistencyEngine(identity),

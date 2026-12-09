@@ -67,6 +67,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     demo.add_argument("--data-dir", default="data")
     demo.add_argument("--out-dir", default="out")
+    demo.add_argument(
+        "--video",
+        action="store_true",
+        help="render a real MP4 with the optional FFmpeg adapter",
+    )
     demo.set_defaults(func=_cmd_demo)
 
     learn = subparsers.add_parser(
@@ -164,7 +169,11 @@ def _cmd_repair(args: argparse.Namespace, config: EngagementConfig) -> int:
 
 def _cmd_demo(args: argparse.Namespace, config: EngagementConfig) -> int:
     engine = build_local_engine(
-        args.data_dir, [SAMPLE_PUZZLE], output_dir=args.out_dir, config=config
+        args.data_dir,
+        [SAMPLE_PUZZLE],
+        output_dir=args.out_dir,
+        config=config,
+        render_video=args.video,
     )
     result = engine.produce(SAMPLE_PUZZLE.puzzle_id)
     out_dir = Path(args.out_dir)

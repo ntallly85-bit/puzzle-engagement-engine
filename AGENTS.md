@@ -13,6 +13,7 @@ uv sync --dev
 uv run pytest
 uv run pytest --cov=engagement_engine --cov-report=term-missing
 uv run engagement demo --data-dir data --out-dir out
+uv run engagement demo --data-dir data --out-dir out --video
 uvx ruff check src tests
 uvx ruff format src tests
 ```
@@ -30,6 +31,8 @@ uvx ruff format src tests
 - `engine.py` — orchestration; `build_local_engine` assembles reference adapters.
 - `integrations/protocols.py` — contracts for Puzzle Studio engines.
 - `integrations/defaults.py` — local reference adapters.
+- `integrations/ffmpeg.py` — reference MP4 renderer with Arabic text and synthesized AAC audio.
+- `assets/` — bundled Amiri Arabic font and OFL license.
 - `tests/` — real code paths; no mocks.
 
 ## Invariants
@@ -69,5 +72,9 @@ uvx ruff format src tests
 ## Notes on adapters
 
 - `ManifestVideoEngine` writes a render manifest JSON, not an MP4. Do not describe it as a real video renderer.
+- `FfmpegVideoEngine` in `integrations/ffmpeg.py` renders a real MP4 (H.264 + AAC). It uses the bundled `imageio-ffmpeg` binary, so no system ffmpeg is required.
+- `FfmpegVideoEngine(include_audio=False)` produces a silent MP4; default is audio on.
+- Arabic text prefers Pillow + `libraqm` with `direction="rtl"` and `language="ar"`; it falls back to `arabic-reshaper` + `bidi` when raqm is unavailable.
+- `tests/test_video_renderer.py` verifies the MP4 contains both a video stream and an AAC audio stream and that ffmpeg can decode them.
 - `StaticPuzzleCatalog` verifies by the `solution_verified` flag; production adapters should call the real puzzle verifier.
 - `JsonAnalyticsEngine` reads `data/performance/records.jsonl`.

@@ -9,11 +9,27 @@ authors = [{ name = "Puzzle Studio" }]
 keywords = ["puzzle", "shorts", "engagement", "retention", "arabic", "video"]
 dependencies = ["pydantic>=2.7,<3"]
 
+[project.optional-dependencies]
+video = [
+    "arabic-reshaper>=3.1.0",
+    "imageio-ffmpeg>=0.8.2",
+    "pillow>=13.0.0",
+    "python-bidi>=0.6.12",
+]
+
 [project.scripts]
 engagement = "engagement_engine.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.6"]
+dev = [
+    "arabic-reshaper>=3.1.0",
+    "imageio-ffmpeg>=0.8.2",
+    "pillow>=13.0.0",
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "python-bidi>=0.6.12",
+    "ruff>=0.6",
+]
 
 [build-system]
 requires = ["hatchling"]

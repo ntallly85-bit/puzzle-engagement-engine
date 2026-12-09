@@ -20,8 +20,9 @@
 - لغزاً إضافياً مفتوحاً في النهاية دون كشف حله (Smart Loop).
 - تفصيلة خادعة عادلة عند توفرها، مع رفض أي تفصيلة مضللة.
 - إيقاعاً بصرياً متصلاً بلا فترات انتظار ميتة.
+- ملف MP4 فعلياً عند الطلب، مع مسار صوتي مركّب للخطاف والنقرات ولحظة الكشف.
 
-ثم يمرر الخطة عبر **11 فحصاً**، ويحاول إصلاح المشكلات الميكانيكية، ولا يسلّم الفيديو لمحرك الفيديو إلا بعد الاجتياز.
+ثم يمرر الخطة عبر **11 فحصاً**، ويحاول إصلاح المشكلات الميكانيكية، ولا يسلّم الفيديو لمحرك الفيديو إلا بعد الاجتياز. ويوفر المستودع محول FFmpeg مرجعياً ينتج MP4 حقيقياً للاختبار والتشغيل المحلي.
 
 ---
 
@@ -33,10 +34,16 @@
 uv sync --dev
 ```
 
+للتشغيل فقط مع إنتاج الفيديو:
+
+```bash
+uv sync --extra video
+```
+
 ## تجربة كاملة في أمر واحد
 
 ```bash
-uv run engagement demo --data-dir data --out-dir out
+uv run engagement demo --data-dir data --out-dir out --video
 ```
 
 سينتج:
@@ -44,7 +51,8 @@ uv run engagement demo --data-dir data --out-dir out
 - `out/plan.json` — خطة التفاعل الكاملة.
 - `out/gate.json` — تقرير بوابات الجودة.
 - `out/production.json` — نتيجة الإنتاج.
-- `out/<plan_id>.render.json` — بيان التسليم (render manifest) الذي يقرأه محرك الفيديو الفعلي.
+- `out/<plan_id>.mp4` — فيديو H.264 عمودي مع صوت AAC عند استخدام `--video`.
+- `out/<plan_id>.render.json` — بيان التسليم (render manifest) عند عدم استخدام `--video`.
 
 مثال مختصر من الناتج:
 
@@ -57,7 +65,45 @@ gate: PASS  score=1.000
   ...
 ```
 
-> `ManifestVideoEngine` في هذا المستودع يكتب بيان الخطة، وليس ملف MP4. محرك الفيديو الإنتاجي في Puzzle Studio هو الذي يستهلك هذا البيان وينتج الفيديو.
+> `ManifestVideoEngine` يكتب بيان الخطة فقط. أما `FfmpegVideoEngine` فينتج MP4 حقيقياً (H.264 + AAC) دون الحاجة إلى تثبيت ffmpeg على النظام، لأن `imageio-ffmpeg` يجلب Binary ثابتاً.
+
+---
+
+## إنشاء فيديو MP4 فعلي
+
+```bash
+uv sync --extra video
+uv run engagement demo --data-dir data --out-dir out --video
+```
+
+مثال من الناتج:
+
+```text
+status: approved
+render: out/<plan_id>.mp4
+gate: PASS  score=1.000
+```
+
+خصائص الفيديو الافتراضية:
+
+- 1080×1920، 30 إطاراً في الثانية، H.264 مع `yuv420p` و`+faststart`.
+- صوت AAC أحادي: Whoosh وضربة قصيرة في الخطاف، نقرات أثناء التفكير، نغمة كشف، ولمسات عند التعليق والمشاركة.
+- نص عربي مُشكّل بالاتجاه الصحيح باستخدام خط Amiri المضمّن. يستخدم `libraqm` عند توفره، ويعود إلى `arabic-reshaper` + `bidi` otherwise.
+- مناطق آمنة أعلى وأسفل الشاشة، وخطوط وأحجام تتكيف مع دقة الإخراج.
+
+لإنتاج فيديو صامت:
+
+```python
+from engagement_engine.integrations.ffmpeg import FfmpegVideoEngine
+
+renderer = FfmpegVideoEngine("out", width=1080, height=1920, fps=30, include_audio=False)
+result = renderer.render(plan)
+print(result.output_path)
+```
+
+المحول المرجعي ينتج صوتاً مركّباً، وليس تعليقاً صوتياً بشرياً. يمكن استبداله بمحرك الفيديو الإنتاجي في Puzzle Studio مع الحفاظ على عقد `EngagementPlan`.
+
+التفاصيل في [docs/video-rendering.md](docs/video-rendering.md).
 
 ---
 
@@ -78,7 +124,7 @@ Engagement Quality Gate ──► 11 فحصاً
         │            ├── فشل قابل للإصلاح ──► Auto Repair ──► إعادة الفحص
         │            └── فشل غير قابل للإصلاح ──► BLOCKED
         ▼
-Video Engine ──► Render
+Video Engine ──► Manifest أو MP4 (FFmpeg)
         │
         ▼
 Metadata Engine ──► عنوان ووصف وهاشتاغات
@@ -186,7 +232,7 @@ uv run engagement learn commit --channel demo-channel \
 engagement plan   --brief BRIEF.json --out PLAN.json [--data-dir DIR]
 engagement check  --plan PLAN.json [--out REPORT.json]
 engagement repair --plan PLAN.json --out REPAIRED.json [--report-out REPORT.json]
-engagement demo   [--data-dir DIR] [--out-dir DIR]
+engagement demo   [--data-dir DIR] [--out-dir DIR] [--video]
 engagement learn  add|report|suggest|commit|sync ...
 ```
 
@@ -211,8 +257,10 @@ src/engagement_engine/
   engine.py            التنسيق الكامل
   cli.py               واجهة الأوامر
   integrations/        عقود ومراجع محركات Puzzle Studio
-tests/                 116 اختباراً
-docs/                  المعمارية والبوابات والتكامل والتعلم
+    ffmpeg.py          محول إنتاج MP4 مع الصوت والنص العربي
+  assets/              خط Amiri العربي المضمّن وترخيصه
+tests/                 119 اختباراً
+docs/                  المعمارية والبوابات والتكامل والتعلم وإنتاج الفيديو
 examples/              لغز وبيانات أداء تجريبية
 ```
 
@@ -225,7 +273,7 @@ uv run pytest
 uv run pytest --cov=engagement_engine --cov-report=term-missing
 ```
 
-الاختبارات تغطي النص العربي، البوابات الإحدى عشرة، المخطط، الإصلاح، الذاكرة، التعلم، التكامل، وواجهة الأوامر.
+الاختبارات تغطي النص العربي، البوابات الإحدى عشرة، المخطط، الإصلاح، الذاكرة، التعلم، التكامل، واجهة الأوامر، وإنتاج MP4 فعلي مع مسار صوتي AAC والتحقق من فك ترميزه.
 
 ---
 
