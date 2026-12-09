@@ -1,5 +1,7 @@
 # محرك التفاعل والاحتفاظ والانتشار
 
+[![CI](https://github.com/ntallly85-bit/puzzle-engagement-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/ntallly85-bit/puzzle-engagement-engine/actions/workflows/ci.yml)
+
 **Puzzle Engagement Engine** — مستودع مستقل يبني خطة تفاعل كاملة لفيديوهات الألغاز القصيرة، ويفحصها قبل التصدير، ثم يتعلم من بيانات الأداء الحقيقية.
 
 > هذا المحرك لا يضمن الانتشار أو المشاهدات. هو يطبّق أفضل ممارسات تصميم المحتوى القابل للتفاعل، ويقيس النتائج الفعلية لتحسين الإنتاج اللاحق.
