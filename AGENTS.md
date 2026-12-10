@@ -11,7 +11,8 @@ Standalone Python engine that plans, gates, repairs and learns engagement for sh
 ```bash
 uv sync --dev
 uv run pytest
-uv run pytest --cov=engagement_engine --cov-report=term-missing
+uv run pytest --cov=engagement_engine --cov-report=term-missing --cov-fail-under=90
+uv run pytest tests/test_video_acceptance.py -q
 uv run engagement demo --data-dir data --out-dir out
 uv run engagement demo --data-dir data --out-dir out --video
 uvx ruff check src tests
@@ -31,7 +32,8 @@ uvx ruff format src tests
 - `engine.py` — orchestration; `build_local_engine` assembles reference adapters.
 - `integrations/protocols.py` — contracts for Puzzle Studio engines.
 - `integrations/defaults.py` — local reference adapters.
-- `integrations/ffmpeg.py` — reference MP4 renderer with Arabic text and synthesized AAC audio.
+- `integrations/ffmpeg.py` — reference MP4 renderer with Arabic text, synthesized AAC audio, media probing and validation.
+- `video.py` — stable public import path for `FfmpegVideoEngine`, `probe_media`, `validate_media`, `MediaInfo`.
 - `assets/` — bundled Amiri Arabic font and OFL license.
 - `tests/` — real code paths; no mocks.
 
@@ -46,6 +48,7 @@ uvx ruff format src tests
 7. Strategy suggestions must not affect channel identity.
 8. Repair must not hide a blocking failure. If it cannot fix it, return `blocked`.
 9. Pydantic models validate on assignment; shifting scenes must construct valid `Scene` objects rather than assigning `start_s` before `end_s`.
+10. A rendered MP4 is adopted only after `validate_media` passes. Write to `.*.part.mp4`, then `os.replace` to the final name; delete the partial on any failure. Never overwrite an existing output unless `overwrite=True`.
 
 ## Arabic content notes
 
@@ -73,8 +76,11 @@ uvx ruff format src tests
 
 - `ManifestVideoEngine` writes a render manifest JSON, not an MP4. Do not describe it as a real video renderer.
 - `FfmpegVideoEngine` in `integrations/ffmpeg.py` renders a real MP4 (H.264 + AAC). It uses the bundled `imageio-ffmpeg` binary, so no system ffmpeg is required.
-- `FfmpegVideoEngine(include_audio=False)` produces a silent MP4; default is audio on.
-- Arabic text prefers Pillow + `libraqm` with `direction="rtl"` and `language="ar"`; it falls back to `arabic-reshaper` + `bidi` when raqm is unavailable.
+- `FfmpegVideoEngine(include_audio=False)` produces a silent MP4; default is audio on with an ambient bed plus cues, so there is no long silent stretch.
+- `audio_path` accepts an external voice/music file after probing; `overwrite=True` is the only way to replace an existing final file.
+- Arabic text prefers Pillow + `libraqm` with `direction="rtl"` and `language="ar"`; it falls back to `arabic-reshaper` + `bidi` when raqm is unavailable. Text is auto-fitted; if it cannot fit safely, rendering fails instead of clipping.
 - `tests/test_video_renderer.py` verifies the MP4 contains both a video stream and an AAC audio stream and that ffmpeg can decode them.
+- `tests/test_video_acceptance.py` renders a real 1080x1920 Arabic puzzle, checks duration/fps/codecs/decoding, audio loudness and silence gaps, and non-blank frames.
+- `tests/test_video_failures.py` covers missing/failed ffmpeg, timeout, bad audio, corrupt/empty MP4, wrong resolution/fps/codec, permissions, Arabic filenames, long text, bad timelines and partial cleanup.
 - `StaticPuzzleCatalog` verifies by the `solution_verified` flag; production adapters should call the real puzzle verifier.
 - `JsonAnalyticsEngine` reads `data/performance/records.jsonl`.

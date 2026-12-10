@@ -10,9 +10,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Install system FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ffmpeg -version | head -1
       - name: Install dependencies
         run: uv sync --dev
       - name: Lint
         run: uv run ruff check src tests
       - name: Test
-        run: uv run pytest --cov=engagement_engine --cov-report=term-missing
+        run: uv run pytest --cov=engagement_engine --cov-report=term-missing --cov-fail-under=90
+      - name: Verify media renderer imports
+        run: uv run python -c "from engagement_engine.video import FfmpegVideoEngine, validate_media; print(FfmpegVideoEngine.__name__, validate_media.__name__)"

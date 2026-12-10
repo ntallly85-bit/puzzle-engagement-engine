@@ -53,3 +53,6 @@ ignore = ["E501"]
 [tool.coverage.run]
 source = ["engagement_engine"]
 
+[tool.coverage.report]
+fail_under = 90
+

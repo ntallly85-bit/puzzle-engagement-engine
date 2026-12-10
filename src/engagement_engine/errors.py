@@ -30,3 +30,7 @@ class UnknownShareVariantError(EngagementEngineError):
 
 class StorageError(EngagementEngineError):
     """Raised when persisted engine data cannot be read or written."""
+
+
+class MediaValidationError(EngagementEngineError):
+    """Raised when a rendered media file is missing, corrupt or off-spec."""

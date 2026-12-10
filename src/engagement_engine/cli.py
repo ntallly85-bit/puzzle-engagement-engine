@@ -20,6 +20,7 @@ from .models import (
     GateStatus,
     PerformanceRecord,
     PlannerOptions,
+    ProductionStatus,
     PuzzleBrief,
     QualityGateReport,
 )
@@ -184,10 +185,21 @@ def _cmd_demo(args: argparse.Namespace, config: EngagementConfig) -> int:
     print(f"status: {result.status.value}")
     if result.render and result.render.output_path:
         print(f"render: {result.render.output_path}")
+        artifacts = result.render.artifacts
+        if artifacts.get("duration_s"):
+            print(
+                "media: "
+                f"{artifacts.get('width')}x{artifacts.get('height')}, "
+                f"{artifacts.get('fps')} fps, "
+                f"{artifacts.get('duration_s')}s, "
+                f"{artifacts.get('video_codec')}/{artifacts.get('audio_codec')}"
+            )
+    elif result.render and not result.render.rendered:
+        print(f"render error: {result.render.message}")
     if result.metadata:
         print(f"title: {result.metadata.title}")
     _print_gate(result.gate)
-    return 0 if result.gate.passed else 1
+    return 0 if result.status is ProductionStatus.APPROVED else 1
 
 
 def _cmd_learn_add(args: argparse.Namespace, config: EngagementConfig) -> int:

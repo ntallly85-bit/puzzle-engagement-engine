@@ -75,7 +75,7 @@ def render(self, plan: EngagementPlan) -> RenderResult: ...
 التنفيذ المرجعي `FfmpegVideoEngine` ينتج MP4 حقيقياً:
 
 ```python
-from engagement_engine.integrations.ffmpeg import FfmpegVideoEngine
+from engagement_engine.video import FfmpegVideoEngine
 
 video_engine = FfmpegVideoEngine(
     "out/renders",
@@ -83,12 +83,17 @@ video_engine = FfmpegVideoEngine(
     height=1920,
     fps=30,
     include_audio=True,
+    overwrite=False,
 )
 ```
 
-- `include_audio=True` يضيف Whoosh/نقرات/نغمة كشف بصيغة AAC.
+- `include_audio=True` يضيف طبقة Ambient ونقرات ونغمة كشف بصيغة AAC؛ لا توجد فترة صمت طويلة.
+- `audio_path` يتيح تمرير تعليق صوتي أو موسيقى خارجية بعد التحقق من الملف.
 - `include_audio=False` ينتج فيديو صامتاً.
+- `overwrite=False` (الافتراضي) يختار اسماً جديداً بدل الكتابة فوق ملف سابق؛ `overwrite=True` يستبدل ذرياً.
+- `ffmpeg_exe` و`render_timeout_s` مفيدان للاختبار والبيئات المقيدة.
 - لا يحتاج ffmpeg على النظام؛ `imageio-ffmpeg` يوفر Binary ثابتاً.
+- الملف الناتج يمر عبر `validate_media`: أبعاد، FPS، مدة، H.264/AAC، وفك ترميز كامل. أي فشل يعيد `rendered=False` ويحذف الملف المؤقت.
 - يمكن استبداله بأي محرك يلتزم بعقد `render(plan) -> RenderResult`.
 
 ### Channel Consistency Engine
@@ -179,9 +184,17 @@ engine = EngagementEngine(
 لإنتاج MP4 بدلاً من بيان JSON، استبدل `ManifestVideoEngine` بـ:
 
 ```python
-from engagement_engine.integrations.ffmpeg import FfmpegVideoEngine
+from engagement_engine.video import FfmpegVideoEngine
 
 video_engine = FfmpegVideoEngine("out/renders")
+```
+
+المحرك يتحقق من MP4 الناتج تلقائياً قبل اعتماده. للتحقق اليدوي:
+
+```python
+from engagement_engine.video import validate_media
+
+info = validate_media("out/renders/plan.mp4", expected_width=1080, expected_height=1920)
 ```
 
 ## التكامل الإلزامي — أين يظهر في الكود

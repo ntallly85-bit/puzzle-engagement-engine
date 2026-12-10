@@ -5,6 +5,7 @@ from .engine import EngagementEngine, build_local_engine
 from .errors import (
     EngagementEngineError,
     InvalidPerformanceRecordError,
+    MediaValidationError,
     StrategyIdentityViolationError,
     UnknownShareVariantError,
     UnverifiedPuzzleError,
@@ -46,6 +47,7 @@ __all__ = [
     "InMemoryChannelMemory",
     "InvalidPerformanceRecordError",
     "LocalChannelMemory",
+    "MediaValidationError",
     "NullChannelMemory",
     "PerformanceLearning",
     "PerformanceRecord",
