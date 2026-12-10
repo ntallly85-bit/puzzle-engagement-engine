@@ -269,6 +269,7 @@ def build_local_engine(
     visual_audit: bool = False,
     platform: str = "shorts",
     voiceover_provider: object | None = None,
+    ffmpeg_exe: str | Path | None = None,
 ) -> EngagementEngine:
     """Assemble a fully local engine using the reference adapters.
 
@@ -287,17 +288,24 @@ def build_local_engine(
             from .voice import VoiceoverVideoEngine
 
             video_engine: VideoEngine = VoiceoverVideoEngine(
-                output_path, voiceover_provider, platform=platform
+                output_path,
+                voiceover_provider,
+                platform=platform,
+                ffmpeg_exe=ffmpeg_exe,
             )
         else:
-            video_engine = FfmpegVideoEngine(output_path, platform=platform)
+            video_engine = FfmpegVideoEngine(
+                output_path, platform=platform, ffmpeg_exe=ffmpeg_exe
+            )
     else:
         video_engine = ManifestVideoEngine(output_path)
     auditor = None
     if visual_audit:
         from .visual import VisualAuditor, visual_config_for_platform
 
-        auditor = VisualAuditor(visual_config_for_platform(platform))
+        auditor = VisualAuditor(
+            visual_config_for_platform(platform), ffmpeg_exe=ffmpeg_exe
+        )
     return EngagementEngine(
         puzzle_engine=StaticPuzzleCatalog(
             puzzles, ledger=VerificationLedger(data_path)

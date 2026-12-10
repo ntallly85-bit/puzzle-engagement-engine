@@ -13,6 +13,7 @@ import math
 import os
 import random
 import re
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -22,12 +23,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import arabic_reshaper
-import imageio_ffmpeg
 from bidi.algorithm import get_display
 from PIL import Image, ImageDraw, ImageFont, features
 
 from ..errors import MediaValidationError
 from ..models import EngagementPlan, RenderResult, Scene, ScenePurpose
+
+try:
+    import imageio_ffmpeg
+except ImportError:  # optional when the system ffmpeg is supplied explicitly
+    imageio_ffmpeg = None
 
 _ASSET_DIR = Path(__file__).resolve().parent.parent / "assets"
 _DEFAULT_FONT = _ASSET_DIR / "Amiri-Regular.ttf"
@@ -119,10 +124,17 @@ def _ffmpeg_executable(ffmpeg_exe: str | Path | None = None) -> str:
         if not candidate.exists():
             raise MediaValidationError(f"ffmpeg executable not found: {candidate}")
         return str(candidate)
-    try:
-        return imageio_ffmpeg.get_ffmpeg_exe()
-    except Exception as exc:  # pragma: no cover - depends on optional install
-        raise MediaValidationError(f"ffmpeg is not available: {exc}") from exc
+    if imageio_ffmpeg is not None:
+        try:
+            return imageio_ffmpeg.get_ffmpeg_exe()
+        except Exception:  # pragma: no cover - depends on optional install
+            pass
+    discovered = shutil.which("ffmpeg")
+    if discovered:
+        return discovered
+    raise MediaValidationError(
+        "ffmpeg is not available; install ffmpeg or pass ffmpeg_exe"
+    )
 
 
 def _run_ffmpeg_capture(

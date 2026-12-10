@@ -107,6 +107,10 @@ def main(argv: list[str] | None = None) -> int:
         help="audit real rendered frames before approval",
     )
     demo.add_argument(
+        "--ffmpeg",
+        help="path to a system ffmpeg binary (useful on Termux)",
+    )
+    demo.add_argument(
         "--edge-tts",
         action="store_true",
         help="synthesize Arabic voiceover with edge-tts (optional extra)",
@@ -125,6 +129,10 @@ def main(argv: list[str] | None = None) -> int:
     audit.add_argument("--out")
     audit.add_argument(
         "--platform", choices=("shorts", "tiktok", "reels"), default="shorts"
+    )
+    audit.add_argument(
+        "--ffmpeg",
+        help="path to a system ffmpeg binary (useful on Termux)",
     )
     audit.set_defaults(func=_cmd_audit)
 
@@ -302,6 +310,7 @@ def _cmd_demo(args: argparse.Namespace, config: EngagementConfig) -> int:
         visual_audit=args.visual_audit,
         platform=args.platform,
         voiceover_provider=provider,
+        ffmpeg_exe=args.ffmpeg,
     )
     result = engine.produce(
         SAMPLE_PUZZLE.puzzle_id,
@@ -336,7 +345,9 @@ def _cmd_audit(args: argparse.Namespace, config: EngagementConfig) -> int:
     plan = EngagementPlan.model_validate(_load_json(args.plan))
     from .visual import visual_config_for_platform
 
-    auditor = VisualAuditor(visual_config_for_platform(args.platform))
+    auditor = VisualAuditor(
+        visual_config_for_platform(args.platform), ffmpeg_exe=args.ffmpeg
+    )
     report = auditor.audit(args.video, plan)
     payload = report.model_dump(mode="json")
     if args.out:

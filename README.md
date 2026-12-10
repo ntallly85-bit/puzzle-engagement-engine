@@ -44,6 +44,71 @@ uv sync --dev
 uv sync --extra video
 ```
 
+## التشغيل على Termux (هاتف أندرويد)
+
+المشروع يعمل على Termux عبر Python النظامي وFFmpeg النظامي، دون الحاجة إلى `uv` أو `node`.
+
+```bash
+pkg update
+pkg install -y git python ffmpeg
+cd ~
+git clone https://github.com/ntallly85-bit/puzzle-engagement-engine.git
+cd puzzle-engagement-engine
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e . --no-deps
+python -m pip install "pydantic>=2.7,<3" arabic-reshaper python-bidi pillow
+```
+
+إذا فشل تثبيت `pydantic` أو `pillow` بسبب البناء من المصدر:
+
+```bash
+pkg install -y python-pydantic python-pillow rust binutils
+rm -rf .venv
+python -m venv --system-site-packages .venv
+source .venv/bin/activate
+python -m pip install -e . --no-deps
+python -m pip install arabic-reshaper python-bidi
+```
+
+بعد التثبيت:
+
+```bash
+engagement demo --data-dir data --out-dir out
+```
+
+ولإنتاج MP4 حقيقي باستخدام FFmpeg المثبت في Termux:
+
+```bash
+engagement demo --data-dir data --out-dir out --video \
+  --visual-audit --ffmpeg "$(command -v ffmpeg)"
+```
+
+`--ffmpeg` مهم على أندرويد لأن Binary `imageio-ffmpeg` قد لا يكون متوافقاً مع Termux؛ المشروع يستخدم FFmpeg النظامي عند تمرير المسار. لا تحتاج إلى تثبيت `imageio-ffmpeg` إذا استخدمت `--ffmpeg`.
+
+لمشاهدة الفيديو من مدير الملفات:
+
+```bash
+termux-setup-storage
+cp out/*.mp4 ~/storage/downloads/
+```
+
+يمكن أيضاً تحميل المشروع كملف ZIP من GitHub:
+
+```text
+https://github.com/ntallly85-bit/puzzle-engagement-engine/archive/refs/heads/main.zip
+```
+
+ثم فك الضغط داخل Termux:
+
+```bash
+pkg install -y unzip
+unzip puzzle-engagement-engine-main.zip
+cd puzzle-engagement-engine-main
+```
+
+---
 ## تجربة كاملة في أمر واحد
 
 ```bash
@@ -69,7 +134,7 @@ gate: PASS  score=1.000
   ...
 ```
 
-> `ManifestVideoEngine` يكتب بيان الخطة فقط. أما `FfmpegVideoEngine` فينتج MP4 حقيقياً (H.264 + AAC) دون الحاجة إلى تثبيت ffmpeg على النظام، لأن `imageio-ffmpeg` يجلب Binary ثابتاً. الملف لا يُعتمد إلا بعد فحص الأبعاد وFPS والمدة ووجود الصوت وقابلية فك الترميز.
+> `ManifestVideoEngine` يكتب بيان الخطة فقط. أما `FfmpegVideoEngine` فينتج MP4 حقيقياً (H.264 + AAC) دون الحاجة إلى تثبيت ffmpeg على النظام عند توفر `imageio-ffmpeg`، أو باستخدام `--ffmpeg` مع FFmpeg النظامي (مثل Termux). الملف لا يُعتمد إلا بعد فحص الأبعاد وFPS والمدة ووجود الصوت وقابلية فك الترميز.
 
 ---
 

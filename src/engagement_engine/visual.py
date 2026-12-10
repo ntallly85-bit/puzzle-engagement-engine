@@ -9,12 +9,17 @@ scenes, frozen renders and text sliding under Shorts/TikTok UI.
 from __future__ import annotations
 
 import io
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
 
-import imageio_ffmpeg
 from PIL import Image, ImageChops, ImageFilter, ImageStat
+
+try:
+    import imageio_ffmpeg
+except ImportError:  # optional when a system ffmpeg path is provided
+    imageio_ffmpeg = None
 
 from .errors import MediaValidationError
 from .models import EngagementPlan, StrictModel, utcnow
@@ -90,7 +95,12 @@ class VisualAuditor:
         ffmpeg_exe: str | None = None,
     ) -> None:
         self.config = config or VisualAuditConfig()
-        self.ffmpeg_exe = ffmpeg_exe or imageio_ffmpeg.get_ffmpeg_exe()
+        if ffmpeg_exe:
+            self.ffmpeg_exe = ffmpeg_exe
+        elif imageio_ffmpeg is not None:
+            self.ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+        else:
+            self.ffmpeg_exe = shutil.which("ffmpeg") or "ffmpeg"
 
     def audit(
         self,
