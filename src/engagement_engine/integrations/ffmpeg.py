@@ -77,6 +77,13 @@ def _arabic_number(value: int) -> str:
     return "".join(_ARABIC_DIGITS[int(digit)] for digit in str(value))
 
 
+def _dim(hex_color: str, factor: float) -> tuple[int, int, int]:
+    value = hex_color.lstrip("#")
+    red, green, blue = (int(value[index : index + 2], 16) for index in (0, 2, 4))
+    factor = min(1.0, max(0.0, factor))
+    return (int(red * factor), int(green * factor), int(blue * factor))
+
+
 def _safe_stem(plan_id: str) -> str:
     cleaned = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", plan_id).strip().strip(".")
     return cleaned[:120] or "plan"
@@ -130,7 +137,9 @@ def _run_ffmpeg_capture(
             check=False,
         )
     except FileNotFoundError as exc:
-        raise MediaValidationError(f"ffmpeg executable not found: {command[0]}") from exc
+        raise MediaValidationError(
+            f"ffmpeg executable not found: {command[0]}"
+        ) from exc
     except PermissionError as exc:
         raise MediaValidationError(f"ffmpeg is not executable: {command[0]}") from exc
     except subprocess.TimeoutExpired as exc:
@@ -258,8 +267,7 @@ def validate_media(
         )
         if full_decode.returncode != 0:
             errors.append(
-                "video decode failed: "
-                + (full_decode.stderr or "").strip()[-300:]
+                "video decode failed: " + (full_decode.stderr or "").strip()[-300:]
             )
         if expect_audio and info.has_audio:
             audio_decode = _run_ffmpeg_capture(
@@ -280,8 +288,7 @@ def validate_media(
             )
             if audio_decode.returncode != 0:
                 errors.append(
-                    "audio decode failed: "
-                    + (audio_decode.stderr or "").strip()[-300:]
+                    "audio decode failed: " + (audio_decode.stderr or "").strip()[-300:]
                 )
 
     if errors:
@@ -306,6 +313,19 @@ class VideoRenderConfig:
     ffmpeg_exe: str | None = None
     render_timeout_s: float = 300.0
     validate_output: bool = True
+    platform: str = "shorts"
+    safe_top_pct: float = 0.14
+    safe_bottom_pct: float = 0.25
+    safe_side_pct: float = 0.06
+    scene_transition_s: float = 0.16
+    motion_graphics: bool = True
+
+
+_PLATFORM_SAFE_MARGINS = {
+    "shorts": (0.14, 0.25, 0.06),
+    "tiktok": (0.16, 0.30, 0.08),
+    "reels": (0.16, 0.28, 0.08),
+}
 
 
 class FfmpegVideoEngine:
@@ -329,7 +349,16 @@ class FfmpegVideoEngine:
         ffmpeg_exe: str | Path | None = None,
         render_timeout_s: float = 300.0,
         validate_output: bool = True,
+        platform: str = "shorts",
+        safe_top_pct: float | None = None,
+        safe_bottom_pct: float | None = None,
+        safe_side_pct: float | None = None,
+        scene_transition_s: float = 0.16,
+        motion_graphics: bool = True,
     ) -> None:
+        if platform not in _PLATFORM_SAFE_MARGINS:
+            raise ValueError(f"unknown platform: {platform}")
+        default_top, default_bottom, default_side = _PLATFORM_SAFE_MARGINS[platform]
         self.config = VideoRenderConfig(
             width=width,
             height=height,
@@ -345,6 +374,14 @@ class FfmpegVideoEngine:
             ffmpeg_exe=str(ffmpeg_exe) if ffmpeg_exe is not None else None,
             render_timeout_s=render_timeout_s,
             validate_output=validate_output,
+            platform=platform,
+            safe_top_pct=default_top if safe_top_pct is None else safe_top_pct,
+            safe_bottom_pct=(
+                default_bottom if safe_bottom_pct is None else safe_bottom_pct
+            ),
+            safe_side_pct=default_side if safe_side_pct is None else safe_side_pct,
+            scene_transition_s=scene_transition_s,
+            motion_graphics=motion_graphics,
         )
         if not self.config.font_path.exists():
             raise FileNotFoundError(f"Arabic font not found: {self.config.font_path}")
@@ -381,9 +418,7 @@ class FfmpegVideoEngine:
                     audio_path = self.config.audio_path
                     self._validate_audio_source(audio_path, ffmpeg)
                 else:
-                    audio_dir = tempfile.TemporaryDirectory(
-                        prefix="engagement-audio-"
-                    )
+                    audio_dir = tempfile.TemporaryDirectory(prefix="engagement-audio-")
                     audio_path = Path(audio_dir.name) / "audio.wav"
                     self._write_audio(plan, duration, audio_path)
 
@@ -424,7 +459,13 @@ class FfmpegVideoEngine:
                 "video_codec": info.video_codec or "",
                 "audio_codec": info.audio_codec or "",
                 "audio_sample_rate": str(info.audio_sample_rate or ""),
+                "has_audio": str(info.has_audio).lower(),
                 "size_bytes": str(info.size_bytes),
+                "platform": self.config.platform,
+                "safe_top_pct": f"{self.config.safe_top_pct:.3f}",
+                "safe_bottom_pct": f"{self.config.safe_bottom_pct:.3f}",
+                "safe_side_pct": f"{self.config.safe_side_pct:.3f}",
+                "motion_graphics": str(self.config.motion_graphics).lower(),
             }
             message = "mp4 rendered with audio" if info.has_audio else "mp4 rendered"
             return RenderResult(
@@ -440,20 +481,24 @@ class FfmpegVideoEngine:
                 rendered=False, message=f"required executable or asset missing: {exc}"
             )
         except PermissionError as exc:
-            return RenderResult(
-                rendered=False, message=f"cannot write output: {exc}"
-            )
+            return RenderResult(rendered=False, message=f"cannot write output: {exc}")
         except OSError as exc:
             return RenderResult(rendered=False, message=f"filesystem error: {exc}")
         except Exception as exc:  # pragma: no cover - defensive boundary
-            return RenderResult(
-                rendered=False, message=f"{type(exc).__name__}: {exc}"
-            )
+            return RenderResult(rendered=False, message=f"{type(exc).__name__}: {exc}")
         finally:
             if partial_path is not None:
                 partial_path.unlink(missing_ok=True)
             if audio_dir is not None:
                 audio_dir.cleanup()
+
+    def write_cue_audio(
+        self, plan: EngagementPlan, duration: float, path: str | Path
+    ) -> Path:
+        """Write the synthesized cue track for voiceover mixing."""
+        target = Path(path)
+        self._write_audio(plan, duration, target)
+        return target
 
     def _validate_plan(self, plan: EngagementPlan) -> None:
         scenes = plan.pacing.scenes
@@ -539,9 +584,7 @@ class FfmpegVideoEngine:
         )
         if result.returncode != 0:
             detail = (result.stderr or "").strip()[-300:]
-            raise MediaValidationError(
-                f"invalid audio file {audio_path}: {detail}"
-            )
+            raise MediaValidationError(f"invalid audio file {audio_path}: {detail}")
 
     def _render_command(
         self, ffmpeg: str, audio_path: Path | None, output_path: Path
@@ -960,6 +1003,7 @@ class FfmpegVideoEngine:
         draw = ImageDraw.Draw(image)
         scene = self._active_scene(plan, timestamp)
         accent = _ACCENTS[scene.purpose]
+        self._draw_motion_layer(draw, plan, scene, accent, timestamp)
         self._draw_header(draw, scene.purpose, accent, timestamp, duration)
 
         if scene.purpose is ScenePurpose.HOOK:
@@ -1191,10 +1235,128 @@ class FfmpegVideoEngine:
                 min_font_size=30,
             )
 
+        self._draw_caption(draw, plan, accent)
         elapsed = timestamp - scene.start_s
+        if (
+            self.config.scene_transition_s > 0
+            and 0 <= elapsed < self.config.scene_transition_s
+        ):
+            self._draw_transition(draw, elapsed, accent)
         if 0 < elapsed < 0.12:
             image = Image.blend(self._background, image, min(1.0, elapsed / 0.12))
         return image
+
+    def _draw_motion_layer(
+        self,
+        draw: ImageDraw.ImageDraw,
+        plan: EngagementPlan,
+        scene: Scene,
+        accent: str,
+        timestamp: float,
+    ) -> None:
+        if not self.config.motion_graphics:
+            return
+        dim = _dim(accent, 0.28)
+        for index in range(14):
+            x = (0.08 + (index * 0.071) % 0.84) * self.width
+            phase = (timestamp * 0.045 + index * 0.137) % 1.0
+            y = (0.82 - phase * 0.58) * self.height
+            radius = max(1.5, (2 + index % 3) * self._scale)
+            draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=dim)
+        if scene.purpose in {ScenePurpose.HOOK, ScenePurpose.REVEAL}:
+            progress = min(1.0, max(0.0, (timestamp - scene.start_s) / 0.8))
+            radius = (0.12 + progress * 0.22) * self.width
+            draw.ellipse(
+                (
+                    self.width / 2 - radius,
+                    self.height * 0.42 - radius,
+                    self.width / 2 + radius,
+                    self.height * 0.42 + radius,
+                ),
+                outline=_dim(accent, 0.45),
+                width=max(2, int(3 * self._scale)),
+            )
+        cues = plan.metadata.get("motion_cues") or plan.presentation.focus_changes
+        if cues:
+            for index, cue in enumerate(list(cues)[:4]):
+                cx = self.width * (0.10 + index * 0.055)
+                cy = self.height * (0.205 + (0.012 if index % 2 else 0))
+                self._draw_shape(draw, cx, cy, accent, index, timestamp)
+
+    def _draw_shape(
+        self,
+        draw: ImageDraw.ImageDraw,
+        cx: float,
+        cy: float,
+        accent: str,
+        index: int,
+        timestamp: float,
+    ) -> None:
+        size = max(5.0, 9 * self._scale)
+        pulse = 0.75 + 0.25 * math.sin(timestamp * 4 + index)
+        color = _dim(accent, 0.62 * pulse)
+        if index % 3 == 0:
+            draw.regular_polygon((cx, cy, size), n_sides=4, rotation=45, fill=color)
+        elif index % 3 == 1:
+            draw.ellipse(
+                (cx - size, cy - size, cx + size, cy + size), outline=color, width=2
+            )
+        else:
+            draw.polygon(
+                [(cx, cy - size), (cx + size, cy + size), (cx - size, cy + size)],
+                fill=color,
+            )
+
+    def _draw_caption(
+        self, draw: ImageDraw.ImageDraw, plan: EngagementPlan, accent: str
+    ) -> None:
+        captions = plan.silent_viewing.captions_text
+        if not plan.silent_viewing.has_voiceover or not captions:
+            return
+        first_line = next(
+            (line.strip() for line in captions.splitlines() if line.strip()), ""
+        )
+        if not first_line:
+            return
+        if len(first_line) > 82:
+            first_line = first_line[:79].rstrip() + "…"
+        try:
+            self._draw_centered(
+                draw,
+                first_line,
+                28,
+                self.height * 0.66,
+                _TEXT,
+                max_width=self.width * (1 - 2 * self.config.safe_side_pct),
+                max_height=self.height * 0.035,
+                max_lines=1,
+                min_font_size=22,
+            )
+        except MediaValidationError:
+            return
+        draw.line(
+            (
+                self.width * 0.30,
+                self.height * 0.69,
+                self.width * 0.70,
+                self.height * 0.69,
+            ),
+            fill=_dim(accent, 0.35),
+            width=max(1, int(2 * self._scale)),
+        )
+
+    def _draw_transition(
+        self, draw: ImageDraw.ImageDraw, elapsed: float, accent: str
+    ) -> None:
+        progress = min(
+            1.0, max(0.0, elapsed / max(0.001, self.config.scene_transition_s))
+        )
+        x = self.width * (1.0 - progress)
+        width = max(2, int(8 * self._scale))
+        draw.rectangle(
+            (x - width, 0, x + width, self.height),
+            fill=_dim(accent, 0.20),
+        )
 
     def _active_scene(self, plan: EngagementPlan, timestamp: float) -> Scene:
         for scene in plan.pacing.scenes:
@@ -1216,7 +1378,7 @@ class FfmpegVideoEngine:
         pill_height = max(20, int(58 * self._scale))
         pill_width = bbox[2] - bbox[0] + max(20, int(56 * self._scale))
         pill_left = (self.width - pill_width) / 2
-        pill_top = self.height * 0.145
+        pill_top = self.height * max(0.145, self.config.safe_top_pct + 0.005)
         draw.rounded_rectangle(
             (pill_left, pill_top, pill_left + pill_width, pill_top + pill_height),
             radius=pill_height // 2,
@@ -1231,9 +1393,9 @@ class FfmpegVideoEngine:
             font,
             accent,
         )
-        bar_left = self.width * 0.10
-        bar_width = self.width * 0.80
-        bar_top = self.height * 0.73
+        bar_left = self.width * max(0.10, self.config.safe_side_pct + 0.02)
+        bar_width = self.width * (1 - 2 * max(0.10, self.config.safe_side_pct + 0.02))
+        bar_top = self.height * min(0.73, 1 - self.config.safe_bottom_pct - 0.02)
         bar_height = max(4, int(10 * self._scale))
         progress = min(1.0, max(0.0, timestamp / max(0.001, duration)))
         draw.rounded_rectangle(
@@ -1279,14 +1441,9 @@ class FfmpegVideoEngine:
         font = self._font(min_size)
         lines = self._wrap_to_width(draw, text, font, max_width)
         line_height = max(1, int(round(font.size * line_spacing)))
-        if (
-            not lines
-            or len(lines) > max_lines
-            or len(lines) * line_height > max_height
-        ):
+        if not lines or len(lines) > max_lines or len(lines) * line_height > max_height:
             raise MediaValidationError(
-                "text does not fit safely inside the video safe area: "
-                f"{text[:60]!r}"
+                f"text does not fit safely inside the video safe area: {text[:60]!r}"
             )
         return font, lines, line_height
 
@@ -1350,9 +1507,7 @@ class FfmpegVideoEngine:
                 2,
                 1.2,
             )
-            max_line_width = max(
-                self._text_width(draw, line, font) for line in lines
-            )
+            max_line_width = max(self._text_width(draw, line, font) for line in lines)
             box_height = max(
                 max(28, int(78 * self._scale)),
                 len(lines) * line_height + max(16, int(24 * self._scale)),

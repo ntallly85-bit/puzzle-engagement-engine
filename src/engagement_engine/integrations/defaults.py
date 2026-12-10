@@ -21,6 +21,7 @@ from ..models import (
     VideoMetadata,
 )
 from ..storage import JsonlStore
+from ..verification import PuzzleVerifier, StructuralPuzzleVerifier, VerificationLedger
 
 _TYPE_LABELS = {
     "odd_one_out": "الغريب",
@@ -52,10 +53,23 @@ class TemplateHookIntelligence:
 
 
 class StaticPuzzleCatalog:
-    """Puzzle Intelligence Engine adapter over an in-memory puzzle catalog."""
+    """Puzzle Intelligence Engine adapter over an in-memory puzzle catalog.
 
-    def __init__(self, puzzles: list[PuzzleBrief]) -> None:
+    ``solution_verified`` is treated as an authoring approval, not as proof.
+    The structural verifier re-checks the answer against the presented options
+    and the signed ledger keeps tamper-evident evidence.
+    """
+
+    def __init__(
+        self,
+        puzzles: list[PuzzleBrief],
+        *,
+        verifier: PuzzleVerifier | None = None,
+        ledger: VerificationLedger | None = None,
+    ) -> None:
         self.puzzles = {puzzle.puzzle_id: puzzle for puzzle in puzzles}
+        self.verifier = verifier or StructuralPuzzleVerifier()
+        self.ledger = ledger
 
     def get_puzzle(self, puzzle_id: str) -> PuzzleBrief:
         try:
@@ -64,13 +78,10 @@ class StaticPuzzleCatalog:
             raise EngagementEngineError(f"unknown puzzle id: {puzzle_id}") from exc
 
     def verify_solution(self, puzzle: PuzzleBrief) -> SolutionVerification:
-        return SolutionVerification(
-            verified=puzzle.solution_verified,
-            reason="catalog verification flag"
-            if puzzle.solution_verified
-            else "not verified",
-            verified_answers=puzzle.accepted_answers,
-        )
+        verification = self.verifier.verify(puzzle)
+        if self.ledger is not None:
+            verification = self.ledger.record(puzzle, verification)
+        return verification
 
 
 class ManifestVideoEngine:

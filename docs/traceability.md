@@ -21,6 +21,13 @@
 | 15 | تحقق الوسائط والفشل الآمن | `probe_media`، `validate_media`، `_validate_plan`، `_run_ffmpeg` | `test_video_failures.py`, `test_video_acceptance.py` |
 | 16 | واجهة الأوامر | `cli.py` (`plan`, `check`, `repair`, `demo`, `learn`) | `test_cli.py` |
 | 17 | التغطية والجودة في CI | `.github/workflows/ci.yml`، `pyproject.toml` | `uv run pytest --cov-fail-under=90`, Ruff |
+| 18 | تكامل HTTP الإنتاجي | `integrations/http.py`، `integrations/puzzle_studio.py`، `build_remote_engine` | `test_http.py`, `test_puzzle_studio.py` |
+| 19 | تحقق الحل وسجل التوقيع | `verification.py`، `StaticPuzzleCatalog` | `test_verification.py`, `test_engine.py` |
+| 20 | تحليلات المنصات | `analytics.py` (YouTube/TikTok/Instagram/CSV) | `test_analytics.py`, `test_learning.py` |
+| 21 | نشر وجدولة | `publishing.py`، `PostScheduler` | `test_publishing.py`, `test_cli_extensions.py` |
+| 22 | تعليق صوتي وترجمة | `voice.py`، `VoiceoverVideoEngine` | `test_voice.py` |
+| 23 | تدقيق بصري | `visual.py`، `VisualAuditor` | `test_visual.py`, `test_cli_extensions.py` |
+| 24 | ملفات المنصات الآمنة والحركة | `integrations/ffmpeg.py` (`PLATFORM_SAFE_MARGINS`, `motion_graphics`) | `test_visual.py`, `test_video_acceptance.py` |
 
 ## تفاصيل إضافية
 
@@ -55,6 +62,22 @@
 - العتبة الافتراضية 3 سجلات قبل الاقتراحات.
 - لا يغيّر هوية القناة تلقائياً؛ `StrategyIdentityViolationError` يحمي الهوية.
 
+### التكامل الإنتاجي
+- كل استدعاء HTTP يمر عبر عميل واحد بمهلة، حد لحجم الاستجابة، وإعادة محاولة محدودة.
+- `SolutionVerification` لا يُقبل إلا إذا كان `verified=true`؛ السجل يوقّع البصمة بـHMAC ويتحقق من العبث.
+- أسرار المنصات تُقرأ من متغيرات البيئة، وتُحجب من رسائل أخطاء HTTP.
+
+### النشر
+- YouTube يستخدم رفعاً قابلاً للاستئناف، TikTok يستطلع حالة النشر، وInstagram يتطلب رابط HTTPS عاماً.
+- التشغيل التجريبي يتحقق من MP4 دون أي اتصال شبكي.
+- الجدولة تحفظ الحالة وتمنع النشر المزدوج بمفتاح تكرار.
+
+### الصوت والصورة
+- `build_voiceover_script` لا يكشف حل اللغز الإضافي.
+- `VoiceoverRenderer` يوحّد WAV إلى 44.1kHz ويمنع التجاوز.
+- `VisualAuditor` يقرأ إطارات حقيقية ويقيس الفراغ والحركة والمناطق الآمنة.
+- ملفات `shorts` و`tiktok` و`reels` تغيّر هوامش الرسم والتدقيق معاً.
+
 ### Media Validation
 - `probe_media` يقرأ البيانات دون تعديل.
 - `validate_media` يتحقق من التوقعات ويفك الترميز كاملاً.
@@ -67,4 +90,4 @@
 - جودة التعليق الصوتي البشري أو الموسيقى المرخّصة.
 - جودة الحركة مقارنة بمحرك فيديو إنتاجي متخصص.
 
-هذه العناصر موثقة كحدود في [video-rendering.md](video-rendering.md) و[performance-learning.md](performance-learning.md).
+هذه العناصر موثقة كحدود في [video-rendering.md](video-rendering.md)، و[performance-learning.md](performance-learning.md)، و[production-integrations.md](production-integrations.md)، و[publishing.md](publishing.md)، و[voiceover.md](voiceover.md)، و[visual-qa.md](visual-qa.md).

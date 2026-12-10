@@ -23,6 +23,7 @@ from .integrations.protocols import (
     HookIntelligenceEngine,
     MetadataEngine,
     PuzzleIntelligenceEngine,
+    QualityAssurance,
     StoryEngine,
     VideoEngine,
 )
@@ -44,6 +45,7 @@ from .models import (
 )
 from .planner import EngagementPlanner
 from .repair import repair_plan
+from .verification import VerificationLedger
 
 
 class EngagementEngine:
@@ -67,6 +69,8 @@ class EngagementEngine:
         analytics: AnalyticsEngine | None = None,
         story_engine: StoryEngine | None = None,
         motion_engine: EmojiMotionEngine | None = None,
+        qa_engine: QualityAssurance | None = None,
+        visual_auditor: object | None = None,
         planner: EngagementPlanner | None = None,
         gate: EngagementQualityGate | None = None,
     ) -> None:
@@ -80,6 +84,8 @@ class EngagementEngine:
         self.analytics = analytics
         self.story_engine = story_engine
         self.motion_engine = motion_engine
+        self.qa_engine = qa_engine
+        self.visual_auditor = visual_auditor
         self.planner = planner or EngagementPlanner(
             config=self.config, memory=self.memory, hook_engine=hook_engine
         )
@@ -111,6 +117,7 @@ class EngagementEngine:
             plan.metadata["story_beats"] = self.story_engine.beats(puzzle)
         if self.motion_engine is not None:
             plan.metadata["motion_cues"] = self.motion_engine.motion_cues(puzzle)
+        plan.metadata["verification"] = verification.model_dump(mode="json")
 
         consistency = self._consistency(plan)
         gate = self.gate.evaluate(plan, consistency)
@@ -137,7 +144,21 @@ class EngagementEngine:
                 gate=gate,
                 repairs=repairs,
                 consistency=consistency,
+                verification=verification,
             )
+
+        if self.qa_engine is not None:
+            qa_report = self.qa_engine.audit(plan, gate)
+            plan.metadata["qa"] = qa_report.model_dump(mode="json")
+            if not qa_report.passed:
+                return ProductionResult(
+                    status=ProductionStatus.BLOCKED,
+                    plan=plan,
+                    gate=gate,
+                    repairs=repairs,
+                    consistency=qa_report,
+                    verification=verification,
+                )
 
         render = self.video_engine.render(plan)
         if not render.rendered:
@@ -147,8 +168,40 @@ class EngagementEngine:
                 gate=gate,
                 repairs=repairs,
                 consistency=consistency,
+                verification=verification,
                 render=render,
             )
+        visual_audit: dict[str, object] | None = None
+        if self.visual_auditor is not None:
+            try:
+                audit = self.visual_auditor.audit(render.output_path, plan)
+                visual_audit = audit.model_dump(mode="json")
+            except Exception as exc:
+                visual_audit = {
+                    "passed": False,
+                    "error": f"{type(exc).__name__}: {exc}",
+                }
+                return ProductionResult(
+                    status=ProductionStatus.BLOCKED,
+                    plan=plan,
+                    gate=gate,
+                    repairs=repairs,
+                    consistency=consistency,
+                    verification=verification,
+                    render=render,
+                    visual_audit=visual_audit,
+                )
+            if not audit.passed:
+                return ProductionResult(
+                    status=ProductionStatus.BLOCKED,
+                    plan=plan,
+                    gate=gate,
+                    repairs=repairs,
+                    consistency=consistency,
+                    verification=verification,
+                    render=render,
+                    visual_audit=visual_audit,
+                )
         metadata = self.metadata_engine.build(plan) if self.metadata_engine else None
         self.memory.record_plan(plan)
         return ProductionResult(
@@ -157,8 +210,10 @@ class EngagementEngine:
             gate=gate,
             repairs=repairs,
             consistency=consistency,
+            verification=verification,
             render=render,
             metadata=metadata,
+            visual_audit=visual_audit,
         )
 
     def check(self, plan: EngagementPlan) -> QualityGateReport:
@@ -211,6 +266,9 @@ def build_local_engine(
     identity: ChannelIdentity | None = None,
     config: EngagementConfig | None = None,
     render_video: bool = False,
+    visual_audit: bool = False,
+    platform: str = "shorts",
+    voiceover_provider: object | None = None,
 ) -> EngagementEngine:
     """Assemble a fully local engine using the reference adapters.
 
@@ -220,14 +278,30 @@ def build_local_engine(
     cfg = config or EngagementConfig()
     data_path = Path(data_dir)
     output_path = Path(output_dir) if output_dir is not None else data_path / "renders"
+    if visual_audit and not render_video:
+        raise ValueError("visual_audit requires render_video=True")
     if render_video:
         from .integrations.ffmpeg import FfmpegVideoEngine
 
-        video_engine: VideoEngine = FfmpegVideoEngine(output_path)
+        if voiceover_provider is not None:
+            from .voice import VoiceoverVideoEngine
+
+            video_engine: VideoEngine = VoiceoverVideoEngine(
+                output_path, voiceover_provider, platform=platform
+            )
+        else:
+            video_engine = FfmpegVideoEngine(output_path, platform=platform)
     else:
         video_engine = ManifestVideoEngine(output_path)
+    auditor = None
+    if visual_audit:
+        from .visual import VisualAuditor, visual_config_for_platform
+
+        auditor = VisualAuditor(visual_config_for_platform(platform))
     return EngagementEngine(
-        puzzle_engine=StaticPuzzleCatalog(puzzles),
+        puzzle_engine=StaticPuzzleCatalog(
+            puzzles, ledger=VerificationLedger(data_path)
+        ),
         video_engine=video_engine,
         config=cfg,
         hook_engine=TemplateHookIntelligence(),
@@ -236,4 +310,39 @@ def build_local_engine(
         memory=LocalChannelMemory(data_path),
         learning=PerformanceLearning(data_path, cfg),
         analytics=JsonAnalyticsEngine(data_path),
+        visual_auditor=auditor,
+    )
+
+
+def build_remote_engine(
+    settings: object,
+    data_dir: str | Path,
+    *,
+    config: EngagementConfig | None = None,
+) -> EngagementEngine:
+    """Assemble the engine against the production Puzzle Studio HTTP API.
+
+    ``settings`` is a ``PuzzleStudioSettings`` instance. Keeping the import
+    lazy means the dependency-free local engine does not load HTTP adapters.
+    """
+    from .integrations.puzzle_studio import PuzzleStudioSettings, build_http_adapters
+
+    if not isinstance(settings, PuzzleStudioSettings):
+        raise TypeError("settings must be a PuzzleStudioSettings instance")
+    data_path = Path(data_dir)
+    cfg = config or EngagementConfig()
+    adapters = build_http_adapters(settings, ledger=VerificationLedger(data_path))
+    return EngagementEngine(
+        puzzle_engine=adapters.puzzle,
+        video_engine=adapters.video,
+        config=cfg,
+        hook_engine=adapters.hooks,
+        consistency_engine=adapters.consistency,
+        metadata_engine=adapters.metadata,
+        memory=LocalChannelMemory(data_path),
+        learning=PerformanceLearning(data_path, cfg),
+        analytics=JsonAnalyticsEngine(data_path),
+        story_engine=adapters.story,
+        motion_engine=adapters.motion,
+        qa_engine=adapters.qa,
     )

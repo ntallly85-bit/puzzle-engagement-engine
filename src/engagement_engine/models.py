@@ -300,6 +300,11 @@ class SolutionVerification(StrictModel):
     verified: bool
     reason: str = ""
     verified_answers: list[str] = Field(default_factory=list)
+    verifier: str = "unknown"
+    evidence: dict[str, Any] = Field(default_factory=dict)
+    puzzle_digest: str | None = None
+    verified_at: datetime = Field(default_factory=utcnow)
+    signature: str | None = None
 
 
 class HookProposal(StrictModel):
@@ -464,5 +469,7 @@ class ProductionResult(StrictModel):
     gate: QualityGateReport
     repairs: list[RepairAction] = Field(default_factory=list)
     consistency: ConsistencyReport | None = None
+    verification: SolutionVerification | None = None
     render: RenderResult | None = None
     metadata: VideoMetadata | None = None
+    visual_audit: dict[str, Any] | None = None

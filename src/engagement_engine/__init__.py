@@ -1,7 +1,7 @@
 """Engagement, retention and virality engine for short-form puzzle videos."""
 
 from .config import EngagementConfig
-from .engine import EngagementEngine, build_local_engine
+from .engine import EngagementEngine, build_local_engine, build_remote_engine
 from .errors import (
     EngagementEngineError,
     InvalidPerformanceRecordError,
@@ -30,7 +30,7 @@ from .models import (
 from .planner import EngagementPlanner
 from .repair import repair_plan
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "CommentKind",
@@ -60,5 +60,6 @@ __all__ = [
     "UnknownShareVariantError",
     "UnverifiedPuzzleError",
     "build_local_engine",
+    "build_remote_engine",
     "repair_plan",
 ]

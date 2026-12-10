@@ -1,6 +1,6 @@
 [project]
 name = "puzzle-engagement-engine"
-version = "0.1.0"
+version = "0.2.0"
 description = "Engagement, retention and virality engine for short-form Arabic puzzle videos"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -16,6 +16,7 @@ video = [
     "pillow>=13.0.0",
     "python-bidi>=0.6.12",
 ]
+tts = ["edge-tts>=6.1.0"]
 
 [project.scripts]
 engagement = "engagement_engine.cli:main"

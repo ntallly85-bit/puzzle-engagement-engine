@@ -161,3 +161,22 @@ uv run engagement learn sync --channel demo-channel --data-dir data --since 2026
 - المنصة قد تغيّر تعريفات المقاييس؛ سجّل `source` و`measured_at`.
 - العينات الصغيرة تُعرض لكن لا تُستخدم للقرار.
 - لا يغيّر النظام الاستراتيجية تلقائياً؛ القرار البشري هو الذي يعتمد الإصدار.
+
+## مصادر بيانات حقيقية
+
+يمكن سحب البيانات من منصة أو ملف CSV عبر:
+
+```bash
+uv run engagement learn sync --channel CHANNEL --source youtube --catalog catalog.json
+uv run engagement learn sync --channel CHANNEL --source tiktok --catalog catalog.json
+uv run engagement learn sync --channel CHANNEL --source instagram \
+  --catalog catalog.json --ig-user-id IG_USER_ID
+uv run engagement learn sync --channel CHANNEL --source csv --csv records.csv
+```
+
+- YouTube: `YOUTUBE_ACCESS_TOKEN` أو `YOUTUBE_API_KEY`. المتري `averageViewPercentage` يُخزَّن كـ`completion_rate`؛ لا يوفر هذا الـAPI مقياس احتفاظ 3 ثوانٍ، لذلك يبقى `hook_retention_3s=None`.
+- TikTok: `TIKTOK_ACCESS_TOKEN`. لا يوفر إحصاءات مدة مشاهدة، لذلك تبقى القيم غير المتاحة `None`.
+- Instagram: `INSTAGRAM_ACCESS_TOKEN` و`INSTAGRAM_USER_ID`. مدة المشاهدة تُحوَّل إلى `avg_watch_time_s`، ونسبة الإكمال تُحسب فقط عند توفر `duration_s` في الكتالوج.
+- CSV: أعمدة معروفة فقط؛ القيم الناقصة تبقى `None`.
+
+الكتالوج يربط معرّف الفيديو على المنصة ببيانات اللغز التي لا توفرها المنصة. لا يخترع المحرك `puzzle_type` أو `hook_style` أو مدة التفكير. راجع [production-integrations.md](production-integrations.md) و[publishing.md](publishing.md).

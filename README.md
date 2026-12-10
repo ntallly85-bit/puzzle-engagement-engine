@@ -21,6 +21,10 @@
 - تفصيلة خادعة عادلة عند توفرها، مع رفض أي تفصيلة مضللة.
 - إيقاعاً بصرياً متصلاً بلا فترات انتظار ميتة.
 - ملف MP4 فعلياً عند الطلب، مع مسار صوتي مركّب للخطاف والنقرات ولحظة الكشف، وتحقق آلي من الدقة والترميز والمدة وقابلية فك الترميز.
+- تعليقاً صوتياً عربياً عبر Edge TTS أو أي أداة محلية، مخلوطاً مع المؤثرات ومكتوباً في طبقة ترجمة.
+- تدقيقاً بصرياً يقرأ إطارات حقيقية ويتحقق من عدم الفراغ والحركة والمناطق الآمنة.
+- تكاملاً إنتاجياً عبر HTTP مع كل محركات Puzzle Studio، وتحققاً موقّعاً من الحل.
+- نشراً حقيقياً إلى YouTube Shorts وTikTok وInstagram Reels، مع تشغيل تجريبي وجدولة دائمة.
 
 ثم يمرر الخطة عبر **11 فحصاً**، ويحاول إصلاح المشكلات الميكانيكية، ولا يسلّم الفيديو لمحرك الفيديو إلا بعد الاجتياز. ويوفر المستودع محول FFmpeg مرجعياً ينتج MP4 حقيقياً للاختبار والتشغيل المحلي.
 
@@ -110,6 +114,13 @@ with_voice = FfmpegVideoEngine("out", audio_path="voice.wav", overwrite=True)
 
 التفاصيل الكاملة، وحالات الفشل، وما تم اختباره وما لم يُختبر، في [docs/video-rendering.md](docs/video-rendering.md).
 
+## تكامل الإنتاج
+
+- [docs/production-integrations.md](docs/production-integrations.md): عقد HTTP مع كل محركات Puzzle Studio، والتحقق الموقّع.
+- [docs/publishing.md](docs/publishing.md): النشر إلى YouTube/TikTok/Instagram والجدولة.
+- [docs/voiceover.md](docs/voiceover.md): التعليق الصوتي العربي والدمج.
+- [docs/visual-qa.md](docs/visual-qa.md): تدقيق الإطارات والمناطق الآمنة.
+
 ---
 
 ## خط الإنتاج
@@ -129,13 +140,19 @@ Engagement Quality Gate ──► 11 فحصاً
         │            ├── فشل قابل للإصلاح ──► Auto Repair ──► إعادة الفحص
         │            └── فشل غير قابل للإصلاح ──► BLOCKED
         ▼
-Video Engine ──► Manifest أو MP4 (FFmpeg)
+Video Engine ──► Manifest أو MP4 (FFmpeg) + تعليق صوتي
         │
         ▼
 Media Validation ──► دقة/FPS/مدة/صوت/فك ترميز
         │
         ▼
+Visual QA ──► إطارات حقيقية ومناطق آمنة
+        │
+        ▼
 Metadata Engine ──► عنوان ووصف وهاشتاغات
+        │
+        ▼
+Publishing / Scheduler ──► YouTube / TikTok / Instagram
         │
         ▼
 Channel Memory ──► تسجيل الخطة وتدوير الصياغات
@@ -240,8 +257,15 @@ uv run engagement learn commit --channel demo-channel \
 engagement plan   --brief BRIEF.json --out PLAN.json [--data-dir DIR]
 engagement check  --plan PLAN.json [--out REPORT.json]
 engagement repair --plan PLAN.json --out REPAIRED.json [--report-out REPORT.json]
-engagement demo   [--data-dir DIR] [--out-dir DIR] [--video]
-engagement learn  add|report|suggest|commit|sync ...
+engagement demo     [--data-dir DIR] [--out-dir DIR] [--video]
+                   [--platform shorts|tiktok|reels] [--visual-audit]
+                   [--edge-tts | --tts-command CMD]
+engagement audit    --video FILE --plan PLAN.json [--out REPORT.json]
+engagement voice    --plan PLAN.json --out VOICE.wav [--edge-tts | --tts-command CMD]
+engagement remote   --studio-url URL --puzzle-id ID --out RESULT.json
+engagement publish  --platform youtube|tiktok|instagram --video FILE --title TITLE [--dry-run]
+engagement schedule add|list|run|cancel ...
+engagement learn    add|report|suggest|commit|sync ...
 ```
 
 استخدم `--config CONFIG.json` قبل الأمر لتغيير الحدود الافتراضية.
@@ -265,10 +289,17 @@ src/engagement_engine/
   engine.py            التنسيق الكامل
   cli.py               واجهة الأوامر
   video.py             واجهة الاستيراد العامة لمحرك الفيديو
+  verification.py      تحقق بنيوي وسجل توقيع HMAC
+  analytics.py         محولات YouTube/TikTok/Instagram وCSV
+  publishing.py        نشر حقيقي، إيصالات، وجدولة دائمة
+  voice.py             Edge TTS/أمر محلي، توقيت، ودمج صوتي
+  visual.py            تدقيق إطارات حقيقية ومناطق آمنة
   integrations/        عقود ومراجع محركات Puzzle Studio
+    http.py            عميل HTTP مع مهلة وإعادة محاولة محدودة
+    puzzle_studio.py   محولات HTTP الإنتاجية لكل المحركات
     ffmpeg.py          محول إنتاج MP4 مع الصوت والنص العربي والتحقق من الوسائط
   assets/              خط Amiri العربي المضمّن وترخيصه
-tests/                 158 اختباراً
+tests/                 أكثر من 200 اختبار
 docs/                  المعمارية والبوابات والتكامل والتعلم وإنتاج الفيديو ومصفوفة التتبع
 examples/              لغز وبيانات أداء تجريبية
 ```
@@ -283,7 +314,7 @@ uv run pytest --cov=engagement_engine --cov-report=term-missing --cov-fail-under
 uv run pytest tests/test_video_acceptance.py -q
 ```
 
-الاختبارات تغطي النص العربي، البوابات الإحدى عشرة، المخطط، الإصلاح، الذاكرة، التعلم، التكامل، واجهة الأوامر، وإنتاج MP4 فعلي مع مسار صوتي AAC. اختبار القبول ينتج فيديو 1080×1920 بـ30 fps، ويفحص الدقة وFPS والمدة وH.264/AAC وفك الترميز وعدم وجود صمت طويل. اختبارات الفشل تغطي غياب FFmpeg، فشل الأمر، المهلة، الصوت المفقود/التالف، MP4 التالف، الدقة الخاطئة، الصلاحيات، الأسماء العربية، النص الطويل، والمشاهد غير الكافية.
+الاختبارات تغطي النص العربي، البوابات الإحدى عشرة، المخطط، الإصلاح، الذاكرة، التعلم، التكامل، واجهة الأوامر، وإنتاج MP4 فعلي مع مسار صوتي AAC، والتحقق الموقّع، ومحولات المنصات عبر خادم HTTP محلي حقيقي، والتعليق الصوتي، والتدقيق البصري، والنشر والجدولة. اختبار القبول ينتج فيديو 1080×1920 بـ30 fps، ويفحص الدقة وFPS والمدة وH.264/AAC وفك الترميز وعدم وجود صمت طويل. اختبارات الفشل تغطي غياب FFmpeg، فشل الأمر، المهلة، الصوت المفقود/التالف، MP4 التالف، الدقة الخاطئة، الصلاحيات، الأسماء العربية، النص الطويل، والمشاهد غير الكافية.
 
 الحد الأدنى للتغطية 90% مفروض في `pyproject.toml` وCI. راجع [docs/traceability.md](docs/traceability.md) لمصفوفة ربط المتطلبات بالكود والاختبارات.
 
