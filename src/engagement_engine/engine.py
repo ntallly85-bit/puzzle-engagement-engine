@@ -12,7 +12,6 @@ from .integrations.defaults import (
     BasicConsistencyEngine,
     DefaultMetadataEngine,
     JsonAnalyticsEngine,
-    ManifestVideoEngine,
     StaticPuzzleCatalog,
     TemplateHookIntelligence,
 )
@@ -44,6 +43,7 @@ from .models import (
 )
 from .planner import EngagementPlanner
 from .repair import repair_plan
+from .video import FFmpegVideoEngine
 
 
 class EngagementEngine:
@@ -217,7 +217,7 @@ def build_local_engine(
     output_path = Path(output_dir) if output_dir is not None else data_path / "renders"
     return EngagementEngine(
         puzzle_engine=StaticPuzzleCatalog(puzzles),
-        video_engine=ManifestVideoEngine(output_path),
+        video_engine=FFmpegVideoEngine(output_path),
         config=cfg,
         hook_engine=TemplateHookIntelligence(),
         consistency_engine=BasicConsistencyEngine(identity),

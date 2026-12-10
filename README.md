@@ -44,7 +44,9 @@ uv run engagement demo --data-dir data --out-dir out
 - `out/plan.json` — خطة التفاعل الكاملة.
 - `out/gate.json` — تقرير بوابات الجودة.
 - `out/production.json` — نتيجة الإنتاج.
-- `out/<plan_id>.render.json` — بيان التسليم (render manifest) الذي يقرأه محرك الفيديو الفعلي.
+- `out/<plan_id>.mp4` — فيديو عمودي فعلي ينتجه `FFmpegVideoEngine`.
+- `out/<plan_id>.ffprobe.json` — نتيجة التحقق من مساري الفيديو والصوت والأبعاد.
+- `out/<plan_id>.render.json` — بيان الخطة للتكاملات المرجعية.
 
 مثال مختصر من الناتج:
 
@@ -57,7 +59,7 @@ gate: PASS  score=1.000
   ...
 ```
 
-> `ManifestVideoEngine` في هذا المستودع يكتب بيان الخطة، وليس ملف MP4. محرك الفيديو الإنتاجي في Puzzle Studio هو الذي يستهلك هذا البيان وينتج الفيديو.
+> `ManifestVideoEngine` ما يزال متاحًا كـ Reference Adapter ويكتب بيان الخطة فقط. التشغيل المحلي الافتراضي يستخدم `FFmpegVideoEngine` وينتج MP4 فعليًا.
 
 ---
 
